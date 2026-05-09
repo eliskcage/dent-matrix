@@ -2,6 +2,7 @@
 
 **Distributed adaptive coupling on a self-healing electromagnetic lattice.**
 Reference implementation of the substrate primitive described in [Chipchase 2026 (preprint)](https://cortex.shortfactory.shop/dent-paper.html).
+**DOI:** [10.5281/zenodo.20095798](https://doi.org/10.5281/zenodo.20095798)
 
 A 100-node hexagonal lattice in which each node is a supercapacitor-backed microcontroller with a magnetically coupled neighbour interface. Coupling strength is selected from six discrete phases by a **local-only** decision rule. Energy flows by Ohm's-law gradient. Routing tables are maintained by Bellman-Ford updates from neighbour heartbeats. **No global controller.**
 
