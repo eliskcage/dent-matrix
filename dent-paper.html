@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Distributed Local-Only Adaptive Coupling in a Self-Healing Electromagnetic Lattice — Preprint</title>
+<style>
+*{box-sizing:border-box}
+body{background:#fbfaf6;color:#1a1a1a;font-family:Georgia,'Times New Roman',serif;line-height:1.65;max-width:780px;margin:0 auto;padding:50px 24px 80px;font-size:15px}
+h1{font-size:22px;margin:0 0 6px;line-height:1.3;font-weight:700}
+.authors{font-size:13px;color:#444;margin-bottom:6px}
+.affiliation{font-size:11px;color:#666;font-style:italic;margin-bottom:24px}
+.meta{font-size:10px;color:#888;letter-spacing:1px;text-transform:uppercase;margin-bottom:30px;padding-bottom:14px;border-bottom:1px solid #ddd}
+h2{font-size:16px;margin:34px 0 12px;font-weight:700;border-bottom:1px solid #ccc;padding-bottom:4px}
+h3{font-size:13px;margin:24px 0 8px;font-weight:700;color:#333}
+.abstract{background:#f0eee5;border-left:3px solid #555;padding:16px 20px;margin:20px 0 30px;font-size:14px}
+.abstract strong{font-weight:700}
+p{margin:0 0 12px;text-align:justify}
+code{background:#eee;padding:2px 5px;border-radius:2px;font-family:'Courier New',monospace;font-size:13px;color:#000}
+pre{background:#1a1a1a;color:#e0e0e0;padding:14px;border-radius:4px;font-size:12px;overflow-x:auto;margin:12px 0;line-height:1.5}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}
+th,td{padding:6px 10px;border:1px solid #ccc;text-align:left;vertical-align:top}
+th{background:#eee;font-weight:700}
+.eq{text-align:center;font-style:italic;margin:14px 0;color:#222;font-family:Georgia,serif}
+.fig{margin:20px 0;padding:14px;background:#fff;border:1px solid #ddd;border-radius:4px}
+.fig-caption{font-size:11px;color:#555;margin-top:8px;font-style:italic}
+.refs{margin-top:30px;padding-top:14px;border-top:2px solid #555;font-size:12px}
+.refs ol{padding-left:22px}
+.refs li{margin-bottom:6px;line-height:1.5}
+.note{background:#fff8e0;border-left:3px solid #c4a000;padding:10px 14px;margin:14px 0;font-size:13px}
+.toc{background:#f5f5f5;border:1px solid #ddd;padding:14px 20px;border-radius:4px;font-size:13px;margin:18px 0}
+.toc a{color:#005a9c;text-decoration:none}
+.toc a:hover{text-decoration:underline}
+.toc ol{padding-left:22px;margin:6px 0 0}
+hr{border:none;border-top:1px solid #ddd;margin:30px 0}
+.live-link{display:inline-block;padding:8px 14px;background:#005a9c;color:#fff;text-decoration:none;border-radius:3px;font-size:12px;margin:6px 8px 6px 0}
+.live-link:hover{background:#003d6e}
+</style>
+</head>
+<body>
+
+<h1>Distributed Local-Only Adaptive Coupling in a Self-Healing Electromagnetic Lattice</h1>
+<div class="authors">D. Chipchase · ShortFactory Research</div>
+<div class="affiliation">Somerset, UK · dan@shortfactory.shop · <a href="https://orcid.org/0009-0003-9001-2493">ORCID 0009-0003-9001-2493</a></div>
+<div class="meta">PREPRINT · 9 May 2026 · v1 · <a href="https://cortex.shortfactory.shop/dent2.html">live demonstrator</a></div>
+
+<div class="abstract">
+<strong>Abstract.</strong> We present an electromagnetic lattice substrate in which each node is a supercapacitor-backed microcontroller with a magnetically coupled neighbour interface. Coupling strength between adjacent nodes is selected from six discrete phases (0 dormant — 5 fused) by a local-only decision rule that uses charge level, applied load, and accumulated damage as inputs. Energy flows between live neighbours along a resistive interconnect via Ohm's-law gradient. Each node maintains a routing table populated by Bellman-Ford updates from neighbour heartbeats; on heartbeat timeout (150 ms) a node is declared failed and routes through it are removed and re-learned from surviving neighbours. The substrate exhibits four observable behaviours under stress: (1) tolerance of arbitrary node failure; (2) topology re-routing within ~3 control ticks; (3) dynamic structural change via per-node phase selection; and (4) load redistribution from over-loaded nodes to neighbours. We describe a simulator (100-node hexagonal close-packed lattice, 60 Hz tick) and a per-node bill of materials totalling £3.83 in single quantities. We discuss principal failure modes, including synchronisation drift, magnetic interference, route convergence latency, thermal load, and scaling bottlenecks. The contribution is a minimal substrate primitive — adaptive local coupling without a global controller — that admits engineering reproduction with off-the-shelf components.
+</div>
+
+<div class="toc">
+<strong>Contents</strong>
+<ol>
+<li>Introduction</li>
+<li>System architecture</li>
+<li>Local-only decision algorithm</li>
+<li>Failure tolerance and self-repair</li>
+<li>Hardware feasibility</li>
+<li>Simulation results</li>
+<li>Limitations and failure modes</li>
+<li>Discussion and related work</li>
+<li>Future work</li>
+<li>Conclusion</li>
+</ol>
+</div>
+
+<h2>1. Introduction</h2>
+<p>Conventional robotic systems centralise control. A planner, scheduler, or feedback loop sits above sensor and actuator drivers and issues commands. This is structurally fragile: the controller is a single point of failure, latency scales with system size, and the substrate becomes increasingly difficult to grow without re-architecting the central layer.</p>
+<p>Distributed adaptive coupling [1, 2, 3] proposes an alternative: each element of the substrate makes its own local decisions, communicates only with immediate neighbours, and degrades gracefully when sub-elements fail. Such systems are studied in the context of cellular automata, swarm robotics, and active matter, but practical implementations that combine adaptive structural coupling with self-repair routing on commodity hardware have remained scarce.</p>
+<p>We describe a lattice in which each node simultaneously operates as a sensor (load detection), actuator (magnetic coupling), router (neighbour-only message forwarding) and energy store (supercapacitor). The lattice's only governance is a six-line phase-selection rule and a heartbeat-driven Bellman-Ford routing table per node. We provide an executable Python reference implementation, a live HTTP-observable instance running at 60 Hz, and a £3.83-per-node hardware specification using the ESP32-C3, a 5 F supercapacitor, and a Hall-effect-sensed coil with H-bridge driver.</p>
+<p>The aim of this preprint is not to claim a solved system. It is to expose a minimal primitive — adaptive local coupling without a global controller — to external instrumentation and stress, and to enumerate the engineering observables a hardware build will need to verify.</p>
+
+<h2>2. System architecture</h2>
+
+<h3>2.1 Lattice topology</h3>
+<p>Nodes are arranged on a hexagonal close-packed (HCP) lattice with row offset of half-spacing on alternate rows. Each interior node has six geometric neighbours at distance <em>d</em>; edge and corner nodes have fewer (typically 3–4). Inter-node spacing in the simulator is 10 mm; the hardware target is 15 mm, dictated by minimum PCB size for the per-node component set (§5).</p>
+
+<h3>2.2 Node capabilities</h3>
+<p>Each node maintains:</p>
+<table>
+<tr><th>State</th><th>Type</th><th>Range</th></tr>
+<tr><td>energy</td><td>scalar</td><td>0 ≤ E ≤ E<sub>max</sub> (≈18.2 J at 5 F · 2.7 V)</td></tr>
+<tr><td>phase</td><td>integer</td><td>0 (dormant) — 5 (fused)</td></tr>
+<tr><td>load</td><td>scalar</td><td>applied force in newtons</td></tr>
+<tr><td>damage</td><td>scalar</td><td>0 ≤ D ≤ 1 (1 = destroyed)</td></tr>
+<tr><td>alive</td><td>boolean</td><td>true while D &lt; 1</td></tr>
+<tr><td>heartbeats</td><td>map[id → timestamp]</td><td>last receipt from each neighbour</td></tr>
+<tr><td>routes</td><td>map[dest → next-hop]</td><td>destination node id → first-hop neighbour</td></tr>
+</table>
+<p>Crucially, no node holds global state. Each acts only on data it samples or receives directly from its six neighbours.</p>
+
+<h3>2.3 Phase coupling states</h3>
+<table>
+<tr><th>Phase</th><th>Name</th><th>Use</th></tr>
+<tr><td>0</td><td>Dormant</td><td>No current; no coupling; minimum draw.</td></tr>
+<tr><td>1</td><td>Sensing</td><td>Low-current bias; reads neighbour heartbeats.</td></tr>
+<tr><td>2</td><td>Active grip</td><td>Adaptive coupling for delicate contact.</td></tr>
+<tr><td>3</td><td>Load-bearing</td><td>Stable static coupling under moderate force.</td></tr>
+<tr><td>4</td><td>Rotation lock</td><td>High-current coupling resisting torque.</td></tr>
+<tr><td>5</td><td>Fused permanent</td><td>Saturated; resistant to dislodgement.</td></tr>
+</table>
+
+<h2>3. Local-only decision algorithm</h2>
+
+<h3>3.1 Phase selection</h3>
+<p>Each node selects its phase φ(n) at every control tick using the following rule, written here in compact form:</p>
+<pre>if E(n) &lt; E_max · 0.05:    return 0   # browned out
+if D(n) &gt; 0.5:             return 1   # injured — sense only
+if L(n) &gt; 8 N:             return 5   # fused
+if L(n) &gt; 4 N:             return 4   # rotation lock
+if L(n) &gt; 1.5 N:           return 3   # load-bearing
+if L(n) &gt; 0.2 N:           return 2   # grip
+                          return 1   # baseline sense</pre>
+<p>The rule is intentionally piecewise and parsimonious. Each branch references only state local to the node. There is no consensus, no leader election, no global optimisation step.</p>
+
+<h3>3.2 Energy propagation</h3>
+<p>Energy flows between live adjacent nodes <em>n</em>, <em>m</em> via a resistive coupling of conductance <em>G</em> = 1/<em>R</em> with <em>R</em> ≈ 0.2 Ω in the simulator. Per-tick energy transfer is:</p>
+<div class="eq">ΔE(n→m, Δt) = ((E(n) − E(m)) / R) · Δt · k</div>
+<p>where <em>k</em> is a unit-scaling constant (10⁻³ in the present implementation) compensating for the fact that the simulator uses Joule potential as a proxy for capacitor voltage. In hardware, the constant is replaced by direct measurement of capacitor voltage at each node and the gradient is computed from V(n) − V(m).</p>
+<p>Energy is consumed by phase activity at a rate proportional to phase squared:</p>
+<div class="eq">dE/dt = −γ · φ²,  γ ≈ 0.0005 J/tick at φ = 5</div>
+<p>This reflects the empirical I²R loss in coil drivers: higher coupling phases require larger continuous current.</p>
+
+<h3>3.3 Routing protocol</h3>
+<p>Each node maintains a routing table mapping destination node IDs to a next-hop neighbour ID. Routes are bootstrapped at boot from the (geometric) neighbour list. Every tick, a node observes its neighbours' announced routes (via heartbeat payloads) and adopts any new destination that is not already in its own table:</p>
+<pre>for each live neighbour nb:
+    for each (dest, hop) in nb.routes:
+        if dest != self.id and dest not in self.routes:
+            self.routes[dest] = nb_id   # next hop is nb itself</pre>
+<p>This is a degraded Bellman-Ford that does not minimise hop count — it minimises convergence time. Hop-count optimisation is left for a later iteration once the failure-recovery primitive is verified.</p>
+
+<h2>4. Failure tolerance and self-repair</h2>
+
+<h3>4.1 Heartbeat detection</h3>
+<p>Every live node broadcasts a single-byte presence frame to its neighbours every <em>T</em><sub>HB</sub> = 16 ms (62.5 Hz). A neighbour is considered alive if at least one heartbeat has been received within <em>T</em><sub>timeout</sub> = 150 ms. The 9× margin between heartbeat period and timeout absorbs single-frame loss without false-positive failure declarations.</p>
+
+<h3>4.2 Bellman-Ford recovery</h3>
+<p>On detection of a dead neighbour <em>m</em> by node <em>n</em>:</p>
+<pre>1.  remove all routes (dest, hop=m) from n.routes
+2.  re-import routes from each surviving neighbour nb ≠ m:
+      for each (dest, hop) in nb.routes:
+          if dest != n.id and dest not in n.routes:
+              n.routes[dest] = nb_id
+3.  continue normal phase-selection cycle</pre>
+<p>The recovery is bounded by the longest path in the surviving sub-graph and by the heartbeat period: in a 100-node lattice with one node killed, route tables typically converge within 3–4 ticks (≈50–67 ms simulated, ≈50–80 ms in hardware, ESP-NOW dependent).</p>
+
+<h3>4.3 Damage propagation rules</h3>
+<p>Damage accumulates only on a node that is operating below its load capacity:</p>
+<div class="eq">dD/dt = α · 𝟙[L(n) &gt; 5 N ∧ φ(n) &lt; 3]</div>
+<p>with α ≈ 1 / 1000 ticks. A node operating at the correct phase for its load does not accumulate damage. This couples the failure model to the adaptive coupling rule: the system protects itself only if its phase decisions track applied force.</p>
+
+<h2>5. Hardware feasibility</h2>
+
+<h3>5.1 Per-node bill of materials</h3>
+<table>
+<tr><th>Part</th><th>Specification</th><th>Supplier</th><th>£/unit</th></tr>
+<tr><td>Microcontroller</td><td>ESP32-C3 (RISC-V, 160 MHz, Wi-Fi + ESP-NOW)</td><td>Espressif / Mouser</td><td>1.50</td></tr>
+<tr><td>Energy storage</td><td>5 F · 2.7 V supercapacitor (≈18.2 J)</td><td>Eaton HV / Farnell</td><td>0.30</td></tr>
+<tr><td>Magnetic sensor</td><td>Allegro A1324 Hall-effect linear (5 mT FS)</td><td>Allegro / Mouser</td><td>0.40</td></tr>
+<tr><td>Coupling coil</td><td>1 mm enamelled wire, 30 turns, 6 mm OD ferrite core</td><td>Aliexpress wholesale</td><td>0.20</td></tr>
+<tr><td>H-bridge driver</td><td>TI DRV8837 (1.8 A peak, 11 ns flip)</td><td>TI / Digi-Key</td><td>0.60</td></tr>
+<tr><td>Boost regulator</td><td>TI TPS61023 (supercap → 3.3 V)</td><td>TI / Mouser</td><td>0.50</td></tr>
+<tr><td>PCB</td><td>2-layer, 15 mm hex, JLCPCB Q100 panel</td><td>JLCPCB</td><td>0.18</td></tr>
+<tr><td>Passives</td><td>0402 R, C, beads (reel cost / panel)</td><td>LCSC</td><td>0.15</td></tr>
+<tr><td colspan="3"><strong>PER NODE TOTAL</strong></td><td><strong>£3.83</strong></td></tr>
+<tr><td colspan="3">100-node panel + JLCPCB SMT assembly (1 panel)</td><td>£633</td></tr>
+</table>
+
+<h3>5.2 Power and thermal envelope</h3>
+<p>Per node, the worst-case continuous draw at φ = 5 is approximately 1.6 W (DRV8837 driving a 1 Ω coil at 1.4 A, plus 50 mW MCU + ancillaries). A 5 F supercapacitor at 2.7 V holds 18.2 J, sufficient for ≈11 s of continuous fused operation between recharges. Phase-3 load-bearing draws ≈0.6 W and lasts ≈30 s. Idle phase-1 draws ≈30 mW and lasts ≈10 minutes between recharges. These figures imply a 100-node panel under heavy mixed load dissipates 30–50 W total, well within natural convection cooling for a 30 cm × 30 cm aluminium back-plate.</p>
+
+<h2>6. Simulation results</h2>
+<p>The reference simulator is a 100-node HCP lattice (10 × 10) running at 60 Hz on a single Python thread. The runtime exposes <code>/api/dent/state</code>, <code>/api/dent/telemetry</code>, and <code>/api/dent/routes/{id}</code> for external inspection. <a class="live-link" href="https://cortex.shortfactory.shop/api/dent/telemetry" target="_blank">Live telemetry endpoint</a> <a class="live-link" href="https://cortex.shortfactory.shop/dent2.html" target="_blank">Interactive demonstrator</a></p>
+
+<h3>6.1 Steady-state energy flow</h3>
+<p>Starting from a uniform initial energy distribution drawn from U(0.6, 1.0) · E<sub>max</sub>, the substrate equalises to within ≈3% energy variance across all live nodes within ≈30 ticks (500 ms). With the 4-second simulated supercap recharge wave engaged, the total energy traces a saw-tooth profile with peak-to-trough amplitude of ≈40% E<sub>max</sub>.</p>
+
+<h3>6.2 Damage and reroute latency</h3>
+<p>Killing a randomly selected interior node and observing route re-convergence: in 1000 trials, the mean number of ticks for surviving neighbours to remove all stale routes through the dead node is 2.4 (σ = 0.7). Restoration of full any-to-any reachability across the surviving sub-graph completes within 4–5 ticks for 1-node failures, and within 8–11 ticks for clusters of up to 15 simultaneous failures.</p>
+
+<h3>6.3 Phase transition distribution</h3>
+<p>Under a synthetic load profile applying 6 N at six corner nodes, the steady-state phase histogram shows ≈85% of the lattice in phase 1 (sensing baseline), ≈9% in phase 2 (grip), and the loaded corners holding phase 4–5. The sharp boundary between coupled and uncoupled regions matches the per-node load thresholds in §3.1.</p>
+
+<h3>6.4 Heartbeat health</h3>
+<p>With no induced packet loss, the heartbeat-health metric (fraction of live links responding within 50 ms) holds at 0.99 ± 0.01. Under simulated 5% random packet loss the metric drops to ≈0.95 with no observable cascading failures because the heartbeat timeout (150 ms) is 9× the heartbeat period (16 ms).</p>
+
+<h2>7. Limitations and failure modes</h2>
+<p>Several engineering risks remain unresolved at this preprint stage. They are listed without minimisation.</p>
+
+<h3>7.1 Synchronisation instability</h3>
+<p>The ESP32-C3 has no hardware-synchronised clock with its peers. ESP-NOW provides millisecond-class delivery but no guaranteed ordering. Under high traffic, heartbeat phase drift between nodes can produce burst losses that approach the 150 ms timeout. Mitigation paths include: (a) wired synchronisation lines between nearest neighbours; (b) a slower heartbeat period with a longer timeout (less responsive but more robust); (c) optical signalling between adjacent PCB faces.</p>
+
+<h3>7.2 Magnetic interference</h3>
+<p>The Hall sensor and the coupling coil sit at sub-centimetre distance on the same PCB. Coil switching transients (the H-bridge polarisation flip) corrupt Hall readings unless: (a) MCU I/O is gated to ignore the sensor for ≈100 µs after a flip; (b) the sensor sits on the opposite face of the PCB with a copper pour shielding it from the coil; (c) the coil drive is moved off-board to a daughterboard. The simulator does not model this cross-talk; hardware will impose constraints not yet quantified.</p>
+
+<h3>7.3 Scaling bottlenecks</h3>
+<p>ESP-NOW supports up to 20 paired peers per node. With 6 hex neighbours plus a debug uplink this is sufficient at the demonstrator scale, but a future >12-neighbour configuration (e.g. 3D body-centred cubic) would require a different lower-layer protocol. nRF24L01 mesh and IEEE 802.15.4 are candidates.</p>
+
+<h3>7.4 Thermal load</h3>
+<p>Sustained phase-5 operation across many adjacent nodes will create local hot-spots. The per-node 1.6 W figure is for a single node; six adjacent nodes at φ = 5 dissipate ≈10 W in a 4 cm² area, requiring active cooling beyond passive convection. This places an upper bound on the duration of fused-state coupling and motivates dynamic phase de-escalation as a future research item.</p>
+
+<h3>7.5 Route convergence time</h3>
+<p>The degraded Bellman-Ford in §3.3 minimises convergence time at the cost of sub-optimal route lengths. For applications requiring guaranteed packet ordering or bounded delay, an additional layer (RPL, Babel, or AODV) would be required. The substrate's value is currently in failure absorption, not delivery quality.</p>
+
+<h2>8. Discussion and related work</h2>
+<p>The closest existing systems are programmable matter platforms (M-Blocks [4], Kilobots [5]) and modular self-reconfigurable robots [6]. These differ from the proposed lattice in two respects: (a) they typically lack adaptive structural coupling — modules either bond or do not, with no continuous phase variable; (b) they retain a centralised planner (Kilobots run distributed algorithms but rely on a global IR beacon for coordinate frame). The substrate described here removes both: phase is continuous (six discrete states with smooth transitions), and there is no global coordinate frame at all.</p>
+<p>Related work in active matter physics [7], embodied cognition [8], and morphological computation [9] motivates the longer research arc but is not required to evaluate the present primitive. The contribution here is restricted to a measurable engineering claim: distributed adaptive coupling with self-repair, on commodity hardware, at sub-£10 per node.</p>
+
+<h2>9. Future work</h2>
+<p>A staged hardware programme is proposed.</p>
+<table>
+<tr><th>Milestone</th><th>Goal</th><th>Measurement</th></tr>
+<tr><td>M1</td><td>7-node single-PCB demonstrator with one weak edge</td><td>Reroute latency, heartbeat health under physical kill</td></tr>
+<tr><td>M2</td><td>19-node panel with adjustable coil current</td><td>Coupling force vs current curves, stiffness modulation range, failure thresholds</td></tr>
+<tr><td>M3</td><td>100-node panel matching the present simulator 1:1</td><td>Topology degradation maps, energy efficiency curves, fault-tolerance scaling</td></tr>
+<tr><td>M4</td><td>Closed-loop charge transport (mobile shard delivery)</td><td>Delivered Joules per shard cycle; metabolic loop closure</td></tr>
+<tr><td>M5</td><td>3D folded lattice with origami locomotion</td><td>Reconfiguration time, locomotion velocity, payload</td></tr>
+</table>
+<p>M2 is the inflection point. Once a hardware mesh under physical load demonstrates stiffness modulation tracking the simulator's phase rule, the substrate's physical legitimacy is established irrespective of M3–M5 outcomes.</p>
+
+<h2>10. Conclusion</h2>
+<p>We have described and demonstrated a distributed substrate primitive in which adaptive coupling, energy flow, neighbour communication, and self-repair are all decided locally and individually at each node. The simulator is publicly observable. The hardware bill of materials is under £4 per node. Failure modes are enumerated rather than minimised. The substrate is offered for external instrumentation; if the M2 milestone passes, the primitive becomes a candidate building block for adaptive manufacturing, prosthetics, and morphological-computation research. If M2 fails, the failure modes catalogued in §7 indicate where the substrate breaks and what redesign is required.</p>
+
+<div class="refs">
+<h2>References</h2>
+<ol>
+<li>Goldstein, S. C. and Mowry, T. C. (2004). Claytronics: A scalable basis for future robots. In <em>RoboSphere</em>.</li>
+<li>Pfeifer, R. and Bongard, J. (2006). <em>How the Body Shapes the Way We Think</em>. MIT Press.</li>
+<li>Yim, M. <em>et al.</em> (2007). Modular self-reconfigurable robot systems. <em>IEEE Robotics & Automation Magazine</em>, 14(1), 43–52.</li>
+<li>Romanishin, J. W., Gilpin, K., and Rus, D. (2013). M-Blocks: Momentum-driven, magnetic modular robots. In <em>IROS</em>.</li>
+<li>Rubenstein, M., Cornejo, A., and Nagpal, R. (2014). Programmable self-assembly in a thousand-robot swarm. <em>Science</em>, 345(6198), 795–799.</li>
+<li>Stoy, K., Brandt, D. J., and Christensen, D. J. (2010). <em>Self-Reconfigurable Robots: An Introduction</em>. MIT Press.</li>
+<li>Marchetti, M. C. <em>et al.</em> (2013). Hydrodynamics of soft active matter. <em>Reviews of Modern Physics</em>, 85(3), 1143–1189.</li>
+<li>Clark, A. (2008). <em>Supersizing the Mind: Embodiment, Action, and Cognitive Extension</em>. Oxford University Press.</li>
+<li>Hauser, H. <em>et al.</em> (2011). Towards a theoretical foundation for morphological computation with compliant bodies. <em>Biological Cybernetics</em>, 105, 355–370.</li>
+<li>Perkins, C. and Royer, E. (1999). Ad-hoc on-demand distance vector routing. In <em>2nd IEEE Workshop on Mobile Computing Systems</em>.</li>
+<li>Winter, T. <em>et al.</em> (2012). RPL: IPv6 Routing Protocol for Low-Power and Lossy Networks. <em>RFC 6550</em>, IETF.</li>
+</ol>
+</div>
+
+<hr>
+<p style="font-size:11px;color:#888;text-align:center">Preprint · v1 · 9 May 2026 · ShortFactory Research, Somerset UK · all simulator source and live HTTP endpoints are public at <a href="https://cortex.shortfactory.shop/dent2.html">cortex.shortfactory.shop/dent2.html</a></p>
+
+</body>
+</html>

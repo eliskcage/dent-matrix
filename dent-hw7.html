@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dent Lattice 7-Node Demonstrator — Observability-First Build</title>
+<style>
+*{box-sizing:border-box}
+body{background:#fbfaf6;color:#1a1a1a;font-family:Georgia,'Times New Roman',serif;line-height:1.65;max-width:900px;margin:0 auto;padding:50px 24px 80px;font-size:15px}
+h1{font-size:24px;margin:0 0 6px;font-weight:700}
+.sub{font-size:13px;color:#444;margin-bottom:6px;font-style:italic}
+.meta{font-size:10px;color:#888;letter-spacing:1px;text-transform:uppercase;margin-bottom:30px;padding-bottom:14px;border-bottom:1px solid #ddd}
+h2{font-size:17px;margin:32px 0 12px;font-weight:700;border-bottom:1px solid #ccc;padding-bottom:4px}
+h3{font-size:13px;margin:22px 0 6px;font-weight:700;color:#333}
+p{margin:0 0 12px;text-align:justify}
+code{background:#eee;padding:2px 5px;border-radius:2px;font-family:'Courier New',monospace;font-size:12px;color:#000}
+pre{background:#1a1a1a;color:#e0e0e0;padding:14px;border-radius:4px;font-size:11px;overflow-x:auto;margin:12px 0;line-height:1.5}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:12px}
+th,td{padding:6px 10px;border:1px solid #ccc;text-align:left;vertical-align:top}
+th{background:#eee;font-weight:700}
+.note{background:#fff8e0;border-left:3px solid #c4a000;padding:10px 14px;margin:14px 0;font-size:13px}
+.do{background:#e8f5e9;border-left:3px solid #2e7d32;padding:10px 14px;margin:14px 0;font-size:13px}
+.dont{background:#ffebee;border-left:3px solid #c62828;padding:10px 14px;margin:14px 0;font-size:13px}
+.ascii{background:#fff;border:1px solid #ddd;padding:14px;font-family:'Courier New',monospace;font-size:13px;line-height:1.4;white-space:pre;overflow-x:auto}
+</style>
+</head>
+<body>
+
+<h1>Dent Lattice — 7-Node Hardware Demonstrator</h1>
+<div class="sub">Observability-first build · undeniable physics test · M1 milestone</div>
+<div class="meta">9 May 2026 · v1 build doc · sister to <a href="/dent-paper.html">preprint</a> and <a href="/dent2.html">simulator</a></div>
+
+<h2>0. Goal</h2>
+<p>Build seven physical nodes. Connect them. Kill one. Watch the survivors reroute, redistribute load, and adapt their coupling phase. <strong>That is the entire goal of this build.</strong> No origami. No metabolism. No cognition. One primitive: <em>distributed adaptive coupling under physical stress</em>. If the seven nodes pass, the substrate is materially credible. If they fail, §11 of the preprint tells us where the redesign starts.</p>
+
+<div class="dont"><strong>Do not</strong> attempt to make this build elegant. The first prototype must be ugly and instrumented.</div>
+<div class="do"><strong>Do</strong> oversize every observable surface — traces, LEDs, test pads, exposed coils, loose wiring. Ugly-but-measurable beats elegant-but-opaque every time.</div>
+
+<h2>1. Layout — controlled asymmetry</h2>
+<p>A symmetric 6-around-1 hex would hide the dynamics we need to see. The first build is deliberately asymmetric:</p>
+<div class="ascii">     N1 ━━━━━━ N2
+      │        │
+      │        │
+N6 ━━ N0 ━━━━━ N3
+      │   ··
+      │     ·     ← intentionally weak (thin coil, fewer turns)
+      │       ·
+     N5 ━━━━ N4
+</div>
+<p>One centre node (N0). Six surrounding nodes (N1–N6). All six edges from N0 to N1–N5 are full strength. <strong>The edge N0–N4 is intentionally weak</strong> — half the coil turns, twice the resistance. When load is applied between N4 and N0, the substrate must reroute around the weak edge. This single asymmetry produces visible decision-making during stress.</p>
+<p>Each node is a 30 mm × 30 mm 2-layer PCB. Edges are not soldered — they are <strong>pluggable jumper coils</strong> mounted on header pins. Edges can be physically removed mid-experiment to simulate edge failure independently from node failure.</p>
+
+<h2>2. Per-node design — observability first</h2>
+
+<h3>2.1 Required components</h3>
+<table>
+<tr><th>Ref</th><th>Part</th><th>Why</th></tr>
+<tr><td>U1</td><td>ESP32-C3-MINI-1</td><td>RISC-V MCU, ESP-NOW radio, 4 GPIO available for instrumentation</td></tr>
+<tr><td>U2</td><td>TI DRV8837 H-bridge</td><td>Polarisation flip on coupling coil</td></tr>
+<tr><td>U3</td><td>TI TPS61023 boost converter</td><td>Supercap → 3.3 V rail</td></tr>
+<tr><td>U4</td><td>Allegro A1324 Hall sensor</td><td>Read magnetic field at coil edge</td></tr>
+<tr><td>C1</td><td>5 F · 2.7 V supercapacitor</td><td>Energy store, mounted vertically off-board for swap</td></tr>
+<tr><td>L1–L6</td><td>6× detachable coils on header pins</td><td>One per neighbour edge; pluggable; some intentionally weak</td></tr>
+<tr><td>D1–D6</td><td>6× LEDs (one per coil)</td><td>Phase status display: brightness ∝ phase</td></tr>
+<tr><td>D_PHASE</td><td>RGB indicator LED</td><td>Phase 0=off, 1=blue, 2=green, 3=yellow, 4=orange, 5=red</td></tr>
+<tr><td>D_HB</td><td>White heartbeat LED</td><td>Blinks on every transmitted heartbeat</td></tr>
+<tr><td>R_SHUNT</td><td>0.1 Ω current shunt</td><td>Coil current measurement; 4-pin Kelvin connection</td></tr>
+<tr><td>TP1–TP10</td><td>Test pads</td><td>V_supercap, V_3v3, GND, INA, INB, HALL_OUT, current shunt ±, UART_TX, UART_RX</td></tr>
+<tr><td>J_UART</td><td>4-pin debug UART header</td><td>Live state log over serial; no firmware update without it</td></tr>
+<tr><td>J_PWR</td><td>2-pin external supply header</td><td>Bench-power injection bypassing supercap during debug</td></tr>
+<tr><td>NTC</td><td>10 kΩ thermistor</td><td>Coil bobbin temperature; ADC-readable</td></tr>
+</table>
+
+<h3>2.2 What you must NOT optimise away</h3>
+<div class="dont"><strong>No tinted indicator LEDs.</strong> Use bright, exposed, viewable-from-3-metres LEDs. Camera footage of the demonstrator must be legible.</div>
+<div class="dont"><strong>No SMT supercaps.</strong> Use through-hole, off-board mounted on a header. They WILL need swapping. Plan for it.</div>
+<div class="dont"><strong>No fancy enclosure.</strong> Keep boards open. A clear acrylic backplate with PCBs zip-tied or through-bolted is sufficient.</div>
+<div class="dont"><strong>No combined coil/sensor footprint.</strong> Coil and Hall sensor must be at least 8 mm apart with a copper pour between them. Otherwise switching transients corrupt the sensor reading (see preprint §7.2).</div>
+
+<h2>3. PCB notes for JLCPCB</h2>
+<ul>
+<li>Order qty 10 boards (need 7 + spares)</li>
+<li>2-layer FR-4, 1.6 mm thickness, ENIG finish (better solder joints for the through-hole supercap)</li>
+<li>Black soldermask (LEDs read better against black)</li>
+<li>White silkscreen with all test point labels printed in ≥10 pt — they need to be readable in video</li>
+<li>JLCPCB Q100 (component matching) for the SMT parts; hand-solder the headers, supercap, coils</li>
+<li>Test points = 1.5 mm Mill-Max sockets, NOT pads. Probes need somewhere mechanical to grip.</li>
+</ul>
+
+<h2>4. Coil construction — six per node</h2>
+<p>Each edge between two nodes is one coil. Two header pins on each PCB hold the coil. Coils are removable.</p>
+<table>
+<tr><th>Coil type</th><th>Wire</th><th>Turns</th><th>Core</th><th>Use</th></tr>
+<tr><td>STANDARD (×5)</td><td>1.0 mm enamelled copper</td><td>30</td><td>6 mm OD ferrite, 5 mm long</td><td>Five strong edges from N0</td></tr>
+<tr><td>WEAK (×1)</td><td>0.5 mm enamelled copper</td><td>15</td><td>6 mm OD ferrite, 5 mm long</td><td>The deliberately weak edge N0–N4</td></tr>
+<tr><td>OUTER (×6)</td><td>1.0 mm enamelled copper</td><td>30</td><td>6 mm OD ferrite, 5 mm long</td><td>Edges N1–N2, N2–N3, etc. completing the ring</td></tr>
+</table>
+<p>Wind each by hand on a small lathe-or-jig. Mark them with coloured heat-shrink: red = STANDARD, white = WEAK, blue = OUTER. So during the experiment a researcher can see at a glance which edge is weak.</p>
+
+<h2>5. Firmware skeleton</h2>
+<p>The Python decision rule from <a href="/dent-paper.html">the preprint §3.1</a> ports verbatim to ESP-IDF C. Each node runs the same firmware; nodes differ only in their assigned ID (set by 4 DIP switches reading the lower nibble at boot).</p>
+<pre>// dent_node.c — minimal ESP-IDF firmware skeleton
+
+#include &lt;esp_now.h&gt;
+#include &lt;esp_wifi.h&gt;
+
+#define HEARTBEAT_PERIOD_MS 16
+#define HEARTBEAT_TIMEOUT_MS 150
+#define MAX_NEIGHBOURS 6
+
+typedef struct {
+    uint8_t id;
+    uint8_t phase;          // 0..5
+    float energy_J;
+    float load_N;
+    float damage;
+    bool alive;
+    uint64_t last_heartbeat[MAX_NEIGHBOURS];
+    uint8_t neighbour_ids[MAX_NEIGHBOURS];
+    uint8_t routes[256];    // dest -&gt; next-hop id, 0xFF = unknown
+} node_state_t;
+
+static node_state_t self;
+
+void on_hb_recv(const uint8_t *mac, const uint8_t *data, int len) {
+    uint8_t nb_id = data[0];
+    self.last_heartbeat[find_neighbour_idx(nb_id)] = esp_timer_get_time() / 1000;
+    // import routes from this neighbour
+    for (int i = 1; i + 1 &lt; len; i += 2) {
+        uint8_t dest = data[i];
+        if (dest != self.id &amp;&amp; self.routes[dest] == 0xFF) {
+            self.routes[dest] = nb_id;
+        }
+    }
+}
+
+uint8_t decide_phase(node_state_t *n) {
+    if (n-&gt;energy_J &lt; 0.9f)              return 0;   // browned out (5% E_max)
+    if (n-&gt;damage &gt; 0.5f)                return 1;   // injured
+    if (n-&gt;load_N &gt; 8.0f)                return 5;   // fused
+    if (n-&gt;load_N &gt; 4.0f)                return 4;
+    if (n-&gt;load_N &gt; 1.5f)                return 3;
+    if (n-&gt;load_N &gt; 0.2f)                return 2;
+    return 1;                                            // baseline sense
+}
+
+void heartbeat_task(void *_) {
+    while (1) {
+        uint8_t pkt[64] = {self.id};
+        int n = 1;
+        for (int d = 0; d &lt; 256; d++) {
+            if (self.routes[d] != 0xFF) { pkt[n++] = d; pkt[n++] = self.routes[d]; }
+        }
+        esp_now_send(BROADCAST_MAC, pkt, n);
+        gpio_set_level(LED_HB, 1); vTaskDelay(2 / portTICK_PERIOD_MS); gpio_set_level(LED_HB, 0);
+        vTaskDelay(HEARTBEAT_PERIOD_MS / portTICK_PERIOD_MS);
+    }
+}
+
+void detect_dead_neighbours(void) {
+    uint64_t now_ms = esp_timer_get_time() / 1000;
+    for (int i = 0; i &lt; MAX_NEIGHBOURS; i++) {
+        if (self.last_heartbeat[i] &amp;&amp; (now_ms - self.last_heartbeat[i]) &gt; HEARTBEAT_TIMEOUT_MS) {
+            uint8_t dead_id = self.neighbour_ids[i];
+            for (int d = 0; d &lt; 256; d++) {
+                if (self.routes[d] == dead_id) self.routes[d] = 0xFF;
+            }
+            self.last_heartbeat[i] = 0;
+            ESP_LOGI("dent", "neighbour %u declared dead, routes purged", dead_id);
+        }
+    }
+}
+
+void apply_phase(uint8_t phase, gpio_num_t ina, gpio_num_t inb) {
+    int duty = phase * 51;   // 0..255 PWM duty per phase
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, ina, duty);
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, ina);
+}</pre>
+<p>Each node runs three FreeRTOS tasks: heartbeat (16 ms), control (62 Hz — phase decision and apply), and telemetry (10 Hz UART log).</p>
+
+<h2>6. Test procedures (M1 measurements)</h2>
+<p>Each procedure produces a numbered data file. <strong>Don't run a procedure without writing one.</strong> Each file gets pushed to git after the run; failed runs go in the same git history with the failure mode noted.</p>
+
+<h3>6.1 P1 — Reroute latency on node death</h3>
+<ol>
+<li>Power up all 7 nodes from external bench supply (skip supercap during this test).</li>
+<li>Attach UART to a hub; log all nodes simultaneously.</li>
+<li>At <em>t</em> = 5 s, physically pull the supercap header on N3.</li>
+<li>Record from each surviving UART log: time of last heartbeat received from N3, time when N3 marked dead, time when all routes through N3 were purged.</li>
+<li>Repeat 50× across all interior nodes.</li>
+<li>Plot histogram of (route_purge_time − N3_power_off_time). Expected mean: 50–80 ms.</li>
+</ol>
+
+<h3>6.2 P2 — Stiffness modulation under load</h3>
+<ol>
+<li>Mount node panel vertically, clamp N1–N6 to a force gauge (Imada DS2-200N).</li>
+<li>Apply increasing load to N4 (the weak edge): 0.5 N → 1 N → 2 N → 4 N → 8 N → 12 N.</li>
+<li>For each load step, record from each node's UART log: phase, supercap V, coil current at shunt.</li>
+<li>Plot phase vs applied load on N4 (expected: matches §3.1 of preprint to within ±0.5 N at each threshold).</li>
+<li>Plot apparent stiffness (force / displacement) vs phase. Expected: monotonically increasing.</li>
+</ol>
+
+<h3>6.3 P3 — Supercap recharge cycle (no shard delivery yet)</h3>
+<ol>
+<li>Disconnect bench supply. Run on supercap only.</li>
+<li>Apply 4 N continuously to N4. Allow nodes to brown out.</li>
+<li>Inject a 12 V pulse for 50 ms onto J_PWR of one node at a time, mimicking a shard delivery.</li>
+<li>Record UART log: time from injection to that node returning to phase 1 sensing.</li>
+<li>Plot recovery latency. Expected: under 200 ms per node.</li>
+</ol>
+
+<h3>6.4 P4 — Asymmetry visibility</h3>
+<ol>
+<li>Apply 4 N at N4 (along the WEAK edge to N0).</li>
+<li>Capture: phase distribution across all 7 nodes.</li>
+<li>Expected behaviour: the substrate routes load THROUGH the strong edges (e.g. via N3 or N5) instead of through the weak N0–N4 edge. N3 and N5 should be observed in higher phase than N0 itself.</li>
+<li>This is the visual proof that local rules produce non-trivial structural decisions.</li>
+</ol>
+
+<h2>7. Failure analysis (what to look for)</h2>
+<p>From the preprint §7, we expect to see one or more of these problems on first power-up. Predicting them in advance prevents panic.</p>
+<table>
+<tr><th>Symptom</th><th>Likely cause</th><th>First fix</th></tr>
+<tr><td>Heartbeats time out spuriously</td><td>ESP-NOW radio congestion at all-broadcast</td><td>Switch to unicast pairs; rate-limit at 16 ms</td></tr>
+<tr><td>Hall sensor reads junk during phase change</td><td>Coil switching transient cross-coupling</td><td>Software gate: ignore HALL for 100 µs after every flip</td></tr>
+<tr><td>Coil overheats at phase 5</td><td>Continuous 1.4 A through 1 Ω = 2 W spot</td><td>Limit phase 5 to 5 s burst, decay to phase 4</td></tr>
+<tr><td>Routes never converge</td><td>Heartbeat payload missing routes</td><td>Verify the route blob is actually being transmitted; UART dump it</td></tr>
+<tr><td>Nodes reboot under load</td><td>Supercap brown-out during boost transition</td><td>Add 100 µF tantalum local to MCU rail</td></tr>
+</table>
+
+<h2>8. Total cost (single 7-node build)</h2>
+<table>
+<tr><td>7 PCBs (JLCPCB qty 10)</td><td>£18 incl. shipping</td></tr>
+<tr><td>SMT assembly (5 unique parts × 7 boards)</td><td>£32 (JLCPCB Q100 service)</td></tr>
+<tr><td>Through-hole + headers + supercaps + coils + LEDs</td><td>£36 (LCSC + Aliexpress mixed)</td></tr>
+<tr><td>Imada DS2-200N force gauge (loan from a uni lab if possible; new: £450)</td><td>£0–450</td></tr>
+<tr><td>USB-UART hub for parallel logging</td><td>£18</td></tr>
+<tr><td>Acrylic backplate + zip-ties + bench supply</td><td>£25</td></tr>
+<tr><td><strong>Lab build total (with force gauge)</strong></td><td><strong>£579</strong></td></tr>
+<tr><td><strong>Lab build total (gauge borrowed)</strong></td><td><strong>£129</strong></td></tr>
+</table>
+
+<h2>9. Time budget</h2>
+<table>
+<tr><td>PCB design (KiCad, 7 days incl. peer review)</td><td>1 week</td></tr>
+<tr><td>JLCPCB lead time + SMT assembly</td><td>2 weeks</td></tr>
+<tr><td>Coil winding + through-hole assembly</td><td>3 days</td></tr>
+<tr><td>Firmware port (Python rule → ESP-IDF C)</td><td>1 week</td></tr>
+<tr><td>Bring-up + first heartbeat over the wire</td><td>2 days</td></tr>
+<tr><td>P1–P4 measurement runs</td><td>1 week</td></tr>
+<tr><td><strong>Total to first published M1 dataset</strong></td><td><strong>≈ 6 weeks</strong></td></tr>
+</table>
+
+<h2>10. Definition of M1 done</h2>
+<p>M1 is complete and publishable when all four conditions hold:</p>
+<ol>
+<li>P1 mean reroute latency under 100 ms with σ &lt; 30 ms across 50 trials</li>
+<li>P2 phase thresholds match preprint §3.1 within ±0.5 N at every transition, across all 7 nodes</li>
+<li>P3 supercap recovery returns nodes to phase 1 in under 250 ms after pulse injection</li>
+<li>P4 video shows visible re-routing of load away from the weak edge with no firmware adjustment between runs</li>
+</ol>
+<p>If any single condition fails, write the failure mode into a follow-up commit and iterate. Do not proceed to M2 until all four pass.</p>
+
+<h2>11. What this build is NOT trying to prove</h2>
+<ul>
+<li>Not consciousness</li>
+<li>Not metabolism</li>
+<li>Not cognition</li>
+<li>Not biological equivalence</li>
+<li>Not emergence</li>
+<li>Not full body morphology</li>
+</ul>
+<p>This build proves <em>one mechanism</em>: distributed adaptive coupling with self-repair, under physical load, on commodity hardware. That is enough for M1. Higher-order claims wait for higher-numbered milestones.</p>
+
+<hr>
+<p style="font-size:11px;color:#888;text-align:center">v1 build doc · 9 May 2026 · ShortFactory Research · sister documents: <a href="/dent-paper.html">preprint</a> · <a href="/dent2.html">live simulator</a></p>
+
+</body>
+</html>

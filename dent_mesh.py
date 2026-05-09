@@ -268,7 +268,15 @@ class DentMesh:
         max_e = NODE_MAX_JOULES * n_live if n_live > 0 else 1
         # load stats
         loaded = [n for n in live if n.load > 0]
+        # stiffness/W (the M2+ dominant metric)
+        # Stiffness proxy: sum of phase × load borne (N at coupling state).
+        # Power draw proxy: sum of phase² × γ_per_tick × ticks/sec.
+        # Result is a unitless ratio that becomes meaningful when calibrated against hardware.
+        stiffness_proxy = sum(n.phase * n.load for n in live)
+        power_proxy_W = sum((n.phase ** 2) * 0.0005 * TICK_HZ for n in live)  # J/s
+        stiffness_per_W = (stiffness_proxy / power_proxy_W) if power_proxy_W > 0 else 0.0
         return {
+            "schema_version": "v1",
             "tick": self.tick_count,
             "uptime_s": round(self.tick_count * DT, 1),
             "live": n_live,
@@ -284,6 +292,10 @@ class DentMesh:
             "damaged_partial": sum(1 for n in live if 0.05 < n.damage < 1.0),
             "fused_nodes": sum(1 for n in live if n.phase == 5),
             "node_max_J": round(NODE_MAX_JOULES, 2),
+            # M2+ dominant metric — proxies until calibrated against physical force gauge
+            "stiffness_proxy_Nphase": round(stiffness_proxy, 2),
+            "power_proxy_W": round(power_proxy_W, 3),
+            "stiffness_per_watt": round(stiffness_per_W, 3),
         }
 
     def routes_from(self, nid: int) -> list:
