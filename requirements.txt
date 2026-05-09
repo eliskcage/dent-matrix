@@ -1,0 +1,3 @@
+# dent-matrix has zero pip dependencies — stdlib only.
+# This file is intentionally empty.
+# Tested on CPython 3.10, 3.11, 3.12.

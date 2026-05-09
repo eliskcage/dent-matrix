@@ -1,0 +1,14 @@
+[Unit]
+Description=Dent Matrix v2 physics server
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/dent2
+ExecStart=/usr/bin/python3 /opt/dent2/dent_server.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,1 @@
+{"tick": 66561, "uptime_s": 1109.3, "live": 100, "dead": 0, "phase_dist": {"0": 0, "1": 100, "2": 0, "3": 0, "4": 0, "5": 0}, "energy_pct": 0.576, "loaded_nodes": 0, "avg_load_N": 0.0, "max_load_N": 0.0, "avg_routes_known": 5.2, "heartbeat_health": 1.0, "browned_out": 0, "damaged_partial": 0, "fused_nodes": 0, "node_max_J": 18.23}
